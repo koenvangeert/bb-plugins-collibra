@@ -23,6 +23,8 @@ function dependencies(overrides: Partial<SpendServiceDependencies> = {}): SpendS
     root: '/home/dev/.claude/projects',
     loadAttributionSource: async () => SOURCE,
     loadOpenedPullRequests: async () => [],
+    loadProxyBudget: async () => null,
+    loadBettyRuns: async () => [],
     now: () => NOW,
     ...overrides,
   }
@@ -76,6 +78,29 @@ describe('createSpendService', () => {
 
     expect(dashboard.openedPullRequestsKnown).toBe(false)
     expect(dashboard.dailySeries.at(-1)!.total).toBeGreaterThan(0)
+  })
+
+  it('shows the LLM proxy budget once it is read, without waiting for it', async () => {
+    const budget = { spend: 329.4, maxBudget: 10_000, resetsAt: '2027-01-01T00:00:00+00:00', budgetDuration: '30d' }
+    const loadProxyBudget = vi.fn(async () => budget)
+    const service = createSpendService(dependencies({ loadProxyBudget }))
+
+    expect((await service.getDashboard()).proxyBudget).toBeNull()
+    await vi.waitFor(() => expect(loadProxyBudget).toHaveBeenCalled())
+
+    expect((await service.getDashboard()).proxyBudget).toEqual(budget)
+  })
+
+  it("adds BETTY spend to the day of the daily series it belongs to", async () => {
+    const loadBettyRuns = vi.fn(async () => [{ runId: 'run-1', day: '2026-08-27', costUsd: 4.15 }])
+    const service = createSpendService(dependencies({ loadBettyRuns }))
+
+    expect((await service.getDashboard()).bettySpendKnown).toBe(false)
+    await vi.waitFor(() => expect(loadBettyRuns).toHaveBeenCalled())
+    const dashboard = await service.getDashboard()
+
+    expect(dashboard.bettySpendKnown).toBe(true)
+    expect(dashboard.dailySeries.at(-1)).toMatchObject({ day: '2026-08-27', bettyUsd: 4.15 })
   })
 
   it('reports indexing until the first scan completes on an empty index', async () => {

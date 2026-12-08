@@ -70,8 +70,23 @@ describe('costOf', () => {
     expect(totalCost(cost!)).toBeCloseTo(2.7775032, 6)
   })
 
-  it('prices Sonnet 5.5 at Sonnet 5 rates', () => {
-    expect(costOf('claude-sonnet-5-5[1m]', OPUS_TOKENS)).toEqual(costOf('claude-sonnet-5', OPUS_TOKENS))
+  it('prices Sonnet 5.5 cache reads at half the Sonnet 5 rate', () => {
+    expect(costOf('claude-sonnet-5-5[1m]', OPUS_TOKENS)).toEqual({ input: 2, output: 10, cacheWrite: 6.5, cacheRead: 0.1 })
+    expect(costOf('claude-sonnet-5', OPUS_TOKENS)!.cacheRead).toBe(0.2)
+  })
+
+  it('prices Sonnet 4.6 at its own higher rates, not the Sonnet 5 ones', () => {
+    expect(costOf('claude-sonnet-4-6', OPUS_TOKENS)).toEqual({ input: 3, output: 15, cacheWrite: 9.75, cacheRead: 0.3 })
+  })
+
+  it('prices Fable 5.1 at its own rates, not the Fable 5 cache read', () => {
+    expect(costOf('claude-fable-5-1[1m]', OPUS_TOKENS)).toEqual({
+      input: 10,
+      output: 50,
+      cacheWrite: 32.5,
+      cacheRead: 0.25,
+    })
+    expect(costOf('claude-fable-5', OPUS_TOKENS)!.cacheRead).toBe(1)
   })
 
   it('returns null for an unpriced model rather than zero', () => {

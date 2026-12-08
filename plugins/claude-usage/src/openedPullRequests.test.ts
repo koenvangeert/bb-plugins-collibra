@@ -17,7 +17,7 @@ const GH_OUTPUT = JSON.stringify([
 ])
 
 function day(name: string): DailySpend {
-  return { day: name, total: 0, breakdown: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, openedPullRequests: 0 }
+  return { day: name, total: 0, breakdown: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, openedPullRequests: 0, bettyUsd: 0 }
 }
 
 function localNoon(name: string): number {

@@ -33,7 +33,7 @@ function dashboardOf(responses: BilledResponse[], indexing = false, openedPullRe
   responses.forEach((entry, position) => {
     mergeTranscript(index, `${position}.jsonl`, indexTranscript([entry], { sizeBytes: 1, modifiedAt: 1 }));
   });
-  return { ...buildDashboard(index, map, NOW), indexing, openedPullRequestsKnown };
+  return { ...buildDashboard(index, map, NOW), indexing, openedPullRequestsKnown, proxyBudget: null, bettySpendKnown: false };
 }
 
 let app: CapturedPluginApp;
@@ -94,6 +94,22 @@ describe("Claude usage page", () => {
     expect(legend.textContent).toBe("Opened PRs3");
   });
 
+  it("names BETTY spend in the legend with the window's total", async () => {
+    const dashboard = { ...dashboardOf([response()]), bettySpendKnown: true };
+    dashboard.dailySeries.at(-1)!.bettyUsd = 1.93;
+    dashboard.dailySeries.at(-3)!.bettyUsd = 2.22;
+    const slot = renderDashboard(() => dashboard);
+
+    expect((await slot.findByText("BETTY")).textContent).toBe("BETTY$4.15");
+  });
+
+  it("leaves BETTY out of the legend when its runs cannot be read", async () => {
+    const slot = renderDashboard(() => dashboardOf([response()]));
+    await slot.findByText("Last 30 days");
+
+    expect(slot.queryByText("BETTY")).toBeNull();
+  });
+
   it("leaves opened pull requests out of the legend when GitHub cannot be read", async () => {
     const slot = renderDashboard(() => dashboardOf([response()]));
     await slot.findByText("Last 30 days");
@@ -120,10 +136,55 @@ describe("Claude usage page", () => {
     expect(slot.getByText("Jul 29 to Aug 27")).toBeTruthy();
   });
 
-  it("names an unpriced model in a banner", async () => {
+  it("names an unpriced model in a banner and says its tokens are left out", async () => {
     const slot = renderDashboard(() => dashboardOf([response(), response({ model: "claude-unreleased-9" })]));
 
-    expect((await slot.findByRole("alert")).textContent).toContain("claude-unreleased-9");
+    expect((await slot.findByRole("alert")).textContent).toBe(
+      "No price is known for claude-unreleased-9 (1.0M tokens). The figures below do not include these tokens.",
+    );
+  });
+
+  it("shows the LLM proxy spend against its budget and the reset day", async () => {
+    const dashboard = {
+      ...dashboardOf([response()]),
+      proxyBudget: { spend: 329.4, maxBudget: 10_000, resetsAt: "2027-01-01T00:00:00+00:00", budgetDuration: "30d" },
+    };
+    const slot = renderDashboard(() => dashboard);
+
+    expect(await slot.findByText("LLM proxy budget")).toBeTruthy();
+    expect(slot.getByText("$9,671 left")).toBeTruthy();
+    expect(slot.getByText("Resets Jan 1")).toBeTruthy();
+    expect(slot.getByRole("meter", { name: "LLM proxy budget used" }).getAttribute("aria-valuenow")).toBe("329.4");
+  });
+
+  it("shows LLM proxy spend alone when the key has no budget", async () => {
+    const dashboard = { ...dashboardOf([response()]), proxyBudget: { spend: 12, maxBudget: null, resetsAt: null, budgetDuration: null },
+    };
+    const slot = renderDashboard(() => dashboard);
+
+    expect(await slot.findByText("$12.00 spent")).toBeTruthy();
+    expect(slot.queryByRole("meter")).toBeNull();
+  });
+
+  it("says on which day the budget runs out at the current rate", async () => {
+    const dashboard = {
+      ...dashboardOf([response()]),
+      proxyBudget: { spend: 400, maxBudget: 1_000, resetsAt: "2026-09-06T12:00:00Z", budgetDuration: "14d" },
+    };
+    const slot = renderDashboard(() => dashboard);
+
+    expect(
+      await slot.findByText(
+        "At $100.00/day since this budget started, you reach about $1,400 by Sep 6. The budget runs out on Sep 2.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("leaves the LLM proxy budget out without a proxy", async () => {
+    const slot = renderDashboard(() => dashboardOf([response()]));
+    await slot.findByText("Last 30 days");
+
+    expect(slot.queryByText("LLM proxy budget")).toBeNull();
   });
 
   it("rescans on request and shows the refreshed figures", async () => {

@@ -37,9 +37,18 @@ const dashboard = z.object({
   }),
   runRatePerDay: z.number(),
   dailySeries: z.array(
-    z.object({ day: z.string(), total: z.number(), breakdown: costBreakdown, openedPullRequests: z.number() }),
+    z.object({ day: z.string(), total: z.number(), breakdown: costBreakdown, openedPullRequests: z.number(), bettyUsd: z.number() }),
   ),
   openedPullRequestsKnown: z.boolean(),
+  bettySpendKnown: z.boolean(),
+  proxyBudget: z
+    .object({
+      spend: z.number(),
+      maxBudget: z.number().nullable(),
+      resetsAt: z.string().nullable(),
+      budgetDuration: z.string().nullable(),
+    })
+    .nullable(),
   byProject: z.array(scopeSpend),
   byThread: z.array(scopeSpend),
   byModel: z.array(z.object({ model: z.string(), total: z.number(), tokens: z.number() })),

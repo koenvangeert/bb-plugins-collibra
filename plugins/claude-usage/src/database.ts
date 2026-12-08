@@ -31,4 +31,9 @@ export const MIGRATIONS = [
     project_id TEXT NOT NULL,
     path TEXT NOT NULL
   )`,
+  `CREATE TABLE betty_runs (
+    run_id TEXT PRIMARY KEY,
+    day TEXT NOT NULL,
+    cost_usd REAL NOT NULL
+  )`,
 ]

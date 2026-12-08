@@ -13,6 +13,7 @@ import {
 } from "chart.js";
 import type { DailySpend } from "../dashboard";
 import {
+  BETTY_SERIES,
   buildDailyChartData,
   CHART_SERIES,
   dayTotal,
@@ -30,7 +31,9 @@ function readPalette(element: HTMLElement): ChartPalette {
   const styles = getComputedStyle(element);
   const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
   return {
-    series: Object.fromEntries(CHART_SERIES.map((entry) => [entry.key, read(entry.cssVariable, entry.fallback)])),
+    series: Object.fromEntries(
+      [...CHART_SERIES, BETTY_SERIES].map((entry) => [entry.key, read(entry.cssVariable, entry.fallback)]),
+    ),
     text: read("--foreground", "#1f2937"),
     grid: read("--border", "#e5e7eb"),
     surface: read("--background", "#ffffff"),
@@ -41,11 +44,12 @@ function configuration(
   series: DailySpend[],
   palette: ChartPalette,
   showPullRequests: boolean,
+  showBetty: boolean,
 ): ChartConfiguration<"bar" | "line"> {
   const muted = `color-mix(in oklab, ${palette.text} 55%, transparent)`;
   return {
     type: "bar",
-    data: buildDailyChartData(series, palette, showPullRequests),
+    data: buildDailyChartData(series, palette, showPullRequests, showBetty),
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -100,18 +104,20 @@ export function DailySpendChart({
   series,
   label,
   showPullRequests,
+  showBetty,
 }: {
   series: DailySpend[];
   label: string;
   showPullRequests: boolean;
+  showBetty: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const target = canvas.current;
     if (!target?.getContext("2d")) return;
-    const chart = new Chart(target, configuration(series, readPalette(target), showPullRequests));
+    const chart = new Chart(target, configuration(series, readPalette(target), showPullRequests, showBetty));
     return () => chart.destroy();
-  }, [series, showPullRequests]);
+  }, [series, showPullRequests, showBetty]);
   return (
     <div className="relative h-60">
       <canvas ref={canvas} aria-label={label} />

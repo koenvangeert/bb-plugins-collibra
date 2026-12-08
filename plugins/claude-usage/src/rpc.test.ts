@@ -11,6 +11,8 @@ const handlers = () =>
       fs: fakeFileSystem({ proj: null, 'proj/a.jsonl': usageLine({ cwd: '/worktrees/thr_1' }) }),
       root: '/root',
       loadOpenedPullRequests: async () => [],
+    loadProxyBudget: async () => null,
+    loadBettyRuns: async () => [],
       loadAttributionSource: async () => ({
         projects: [{ id: 'P-1', name: 'frontend', paths: [] }],
         environments: [{ id: 'E-1', projectId: 'P-1', path: '/worktrees/thr_1' }],
