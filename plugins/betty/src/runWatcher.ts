@@ -36,8 +36,9 @@ export function createRunWatcher(deps: {
   sdk: Pick<ThreadRunSdk['threads'], 'send'>
   isSignedIn: () => boolean
   log: (line: string) => void
+  onChange: () => void
 }) {
-  const { db, pesto, sdk, isSignedIn, log } = deps
+  const { db, pesto, sdk, isSignedIn, log, onChange } = deps
 
   const watch = ({ runId, threadId, status }: WatchedRun) => {
     db.prepare('DELETE FROM watched_runs WHERE thread_id = ? AND run_id != ?').run(threadId, runId)
@@ -68,6 +69,7 @@ export function createRunWatcher(deps: {
       await sdk.send({ threadId: run.threadId, input: [{ type: 'text', text, mentions: [] }], mode: 'queue-if-active' })
     }
     db.prepare('UPDATE watched_runs SET status = ? WHERE run_id = ?').run(status, run.runId)
+    onChange()
   }
 
   const tick = async (signal: AbortSignal) => {
@@ -84,6 +86,7 @@ export function createRunWatcher(deps: {
 
   return {
     watch,
+    activeRuns,
     async run(signal: AbortSignal): Promise<void> {
       while (!signal.aborted) {
         await tick(signal)

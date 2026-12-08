@@ -75,6 +75,7 @@ You can also ask the agent in your own words. The `betty` skill tells it to link
 - Without a run, the header shows "Run with BETTY". The ticket key comes from the `jira` plugin.
 - When BETTY cannot be read, the header shows `BETTY · unknown`.
 - The header reads the run again every 30 seconds.
+- The thread's row in the left sidebar shows a status while its run is in progress or needs a decision. It goes away when the run ends, so bb's unread dot shows the end message.
 
 ### BETTY run tab
 

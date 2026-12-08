@@ -2,14 +2,15 @@ import type { ThreadRun } from '../runChip'
 // @vitest-environment jsdom
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { act, type ComponentType } from 'react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadPluginApp, renderSlot, type CapturedPluginApp } from '@get-bb/plugin-sdk/testing/app'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadPluginApp, mountPluginContentScripts, renderSlot, type CapturedPluginApp } from '@get-bb/plugin-sdk/testing/app'
 import type { AuthKind } from '../auth/state'
 import dagStatus from '../fixtures/dag-status.json'
 import type { PullRequest, RunDetail, RunOutcome, RunSummary } from '../pesto/types'
 import { runDetailSchema } from '../pesto/wire'
 import type { StepEvidence } from '../runs/evidence'
 import type { MyRuns } from '../runs/myRuns'
+import type { WatchedRun } from '../runWatcher'
 
 const REFRESHED_AT = Date.parse('2026-11-02T11:15:30Z')
 
@@ -755,3 +756,84 @@ function renderThreadTab(threadRun: ThreadRun, runDetail: () => RunDetail = () =
     },
   })
 }
+
+describe('sidebar thread row status', () => {
+  const RUNNING = { icon: 'Workflow', label: 'BETTY run in progress', tone: 'running' }
+  const NEEDS_DECISION = { icon: 'Hand', label: 'BETTY run needs a decision', tone: 'error' }
+  let rowApp: CapturedPluginApp
+
+  beforeEach(async () => {
+    rowApp = await loadPluginApp(() => import('../../app'))
+  })
+
+  async function mountRowStatus(initial: WatchedRun[]) {
+    let active = initial
+    const mounted = await mountPluginContentScripts(rowApp, { pluginId: 'betty' })
+    const overlay = renderSlot(rowApp.appOverlays[0]!, {}, { pluginId: 'betty', rpc: { activeThreadRuns: () => active } })
+    const setActive = async (next: WatchedRun[]) => {
+      active = next
+      await overlay.behavior.experimental_invalidateRpc(null, 'betty')
+    }
+    return { mounted, overlay, setActive }
+  }
+
+  it('shows each active run on its thread row and clears a thread once its run leaves the list', async () => {
+    const { mounted, setActive } = await mountRowStatus([
+      { threadId: 'thread-1', runId: 'run-1', status: 'running' },
+      { threadId: 'thread-2', runId: 'run-2', status: 'needs_decision' },
+      { threadId: 'thread-3', runId: 'run-3', status: 'unknown' },
+    ])
+
+    await waitFor(() => expect(mounted.inspection.getThreadRowStatus('thread-1')).toEqual(RUNNING))
+    expect(mounted.inspection.getThreadRowStatus('thread-2')).toEqual(NEEDS_DECISION)
+    expect(mounted.inspection.getThreadRowStatus('thread-3')).toBeNull()
+
+    await setActive([{ threadId: 'thread-2', runId: 'run-2', status: 'needs_decision' }])
+
+    await waitFor(() => expect(mounted.inspection.getThreadRowStatus('thread-1')).toBeNull())
+    expect(mounted.inspection.getThreadRowStatus('thread-2')).toEqual(NEEDS_DECISION)
+    await mounted.lifecycle.dispose()
+  })
+
+  it('reads the active runs again every 30 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let active: WatchedRun[] = []
+    const mounted = await mountPluginContentScripts(rowApp, { pluginId: 'betty' })
+    renderSlot(rowApp.appOverlays[0]!, {}, { pluginId: 'betty', rpc: { activeThreadRuns: () => active } })
+    await waitFor(() => expect(mounted.inspection.threadRowStatusCalls).toEqual([]))
+
+    active = [{ threadId: 'thread-1', runId: 'run-1', status: 'running' }]
+    await act(async () => vi.advanceTimersByTime(30_000))
+
+    await waitFor(() => expect(mounted.inspection.getThreadRowStatus('thread-1')).toEqual(RUNNING))
+    await mounted.lifecycle.dispose()
+  })
+
+  it('clears every row when the overlay goes away', async () => {
+    const { mounted, overlay } = await mountRowStatus([{ threadId: 'thread-1', runId: 'run-1', status: 'running' }])
+    await waitFor(() => expect(mounted.inspection.getThreadRowStatus('thread-1')).toEqual(RUNNING))
+
+    overlay.lifecycle.unmount()
+
+    expect(mounted.inspection.getThreadRowStatus('thread-1')).toBeNull()
+    await mounted.lifecycle.dispose()
+  })
+
+  it('shows the rows again when the content script mounts again', async () => {
+    const { mounted } = await mountRowStatus([{ threadId: 'thread-1', runId: 'run-1', status: 'running' }])
+    await waitFor(() => expect(mounted.inspection.getThreadRowStatus('thread-1')).toEqual(RUNNING))
+    await mounted.lifecycle.dispose()
+
+    const remounted = await mountPluginContentScripts(rowApp, { pluginId: 'betty' })
+
+    expect(remounted.inspection.getThreadRowStatus('thread-1')).toEqual(RUNNING)
+    await remounted.lifecycle.dispose()
+  })
+
+  it('mounts on a host that cannot set a thread row status', async () => {
+    const mounted = await mountPluginContentScripts(rowApp, { pluginId: 'betty', omitExperimentalThreadRowStatus: true })
+
+    expect(mounted.inspection.mountedIds).toEqual(['thread-row-status'])
+    await mounted.lifecycle.dispose()
+  })
+})

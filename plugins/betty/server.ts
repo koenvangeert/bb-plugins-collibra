@@ -68,6 +68,7 @@ export const createPlugin = (deps: { fetch?: typeof fetch } = {}) =>
       sdk: bb.sdk.threads,
       isSignedIn,
       log: (line) => bb.log.warn(line),
+      onChange: () => bb.rpc.experimental_invalidateAll(),
     })
     bb.background.service('run-watcher', { start: (signal) => watcher.run(signal) })
     const runs = createThreadRuns({ sdk: bb.sdk, pesto, watch: watcher.watch })
@@ -101,6 +102,7 @@ export const createPlugin = (deps: { fetch?: typeof fetch } = {}) =>
       }),
       myRuns: async () => loadMyRuns(pesto, await owner(), Date.now()),
       threadRun: ({ threadId }) => runs.threadRun(threadId),
+      activeThreadRuns: () => (isSignedIn() ? watcher.activeRuns() : []),
       startRun: async ({ threadId }) => {
         await runs.startRun(threadId)
         return null

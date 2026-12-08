@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   definePluginApp,
   experimental_Icon as Icon,
@@ -9,6 +9,8 @@ import {
   type PluginThreadHeaderActionProps,
 } from '@get-bb/plugin-sdk/app'
 import { rpcContract } from './src/rpc'
+import { rowStatuses } from './src/rowStatus'
+import { createRowStatusBridge, type RowStatusBridge } from './src/rowStatusBridge'
 import { chipLabel, chipProgress } from './src/runChip'
 import { OUTCOME_STYLE } from './src/runs/board'
 import { RunDetail } from './src/ui/RunDetail'
@@ -18,15 +20,28 @@ import { SignInGate } from './src/ui/SignInGate'
 const RUN_TAB = 'betty-run'
 const POLL_MS = 30_000
 
-function useThreadRun(threadId: string) {
-  const query = experimental_useRpcQuery({ contract: rpcContract, method: 'threadRun', input: { threadId } })
-  const refetch = useRef(query.refetch)
-  refetch.current = query.refetch
+function usePoll(refetch: () => unknown) {
+  const latest = useRef(refetch)
+  latest.current = refetch
   useEffect(() => {
-    const poll = setInterval(() => void refetch.current(), POLL_MS)
+    const poll = setInterval(() => void latest.current(), POLL_MS)
     return () => clearInterval(poll)
   }, [])
+}
+
+function useThreadRun(threadId: string) {
+  const query = experimental_useRpcQuery({ contract: rpcContract, method: 'threadRun', input: { threadId } })
+  usePoll(query.refetch)
   return query
+}
+
+function ThreadRowStatusObserver({ bridge }: { bridge: RowStatusBridge }) {
+  const { data, refetch } = experimental_useRpcQuery({ contract: rpcContract, method: 'activeThreadRuns', input: null })
+  usePoll(refetch)
+  const statuses = useMemo(() => rowStatuses(data ?? []), [data])
+  useEffect(() => bridge.update(statuses), [bridge, statuses])
+  useEffect(() => () => bridge.update(new Map()), [bridge])
+  return null
 }
 
 function ThreadRunHeader({ threadId, isCompactViewport }: PluginThreadHeaderActionProps) {
@@ -76,6 +91,20 @@ function ThreadRunPanel({ threadId }: ExperimentalThreadActionTabProps) {
 }
 
 export default definePluginApp((app) => {
+  const bridge = createRowStatusBridge()
+  app.contentScripts.register({
+    id: 'thread-row-status',
+    mount({ experimental_setThreadRowStatus, signal }) {
+      if (signal.aborted || !experimental_setThreadRowStatus) return
+      const dispose = bridge.attachSetter(experimental_setThreadRowStatus)
+      signal.addEventListener('abort', dispose, { once: true })
+      return () => {
+        signal.removeEventListener('abort', dispose)
+        dispose()
+      }
+    },
+  })
+  app.slots.experimental_appOverlay({ id: 'thread-row-status', component: () => <ThreadRowStatusObserver bridge={bridge} /> })
   app.slots.navPanel({ id: 'runs', title: 'BETTY', icon: 'Workflow', path: 'runs', component: RunsPage })
   app.slots.experimental_tab({
     context: { kind: 'thread' },
