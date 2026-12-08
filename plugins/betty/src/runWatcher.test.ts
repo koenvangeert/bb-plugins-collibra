@@ -269,3 +269,61 @@ describe('run watcher', () => {
     expect(statusCalls()).toBe(callsAfterReload)
   })
 })
+
+describe('active thread runs', () => {
+  const activeThreadRuns = (host: FakePluginHost) => host.harness.behavior.callRpc('activeThreadRuns', null)
+  const invalidations = (host: FakePluginHost) => host.harness.inspection.experimental_rpcInvalidations.length
+
+  it('lists the linked runs that are still going and leaves out the finished ones', async () => {
+    const { host, runs } = await start()
+    runs.set(RUN, ['succeeded', 'running'])
+    runs.set('run-2', ['suspended'])
+    runs.set('run-3', ['succeeded'])
+    await link(host())
+    await link(host(), 'run-2', 'thread-2')
+    await link(host(), 'run-3', 'thread-3')
+
+    expect(await activeThreadRuns(host())).toEqual([
+      { threadId: THREAD, runId: RUN, status: 'running' },
+      { threadId: 'thread-2', runId: 'run-2', status: 'needs_decision' },
+    ])
+  })
+
+  it('drops a run from the list once the watcher sees it finish', async () => {
+    const { host, runs } = await start()
+    runs.set(RUN, ['running'])
+    await link(host())
+    await watch(host())
+
+    runs.set(RUN, ['succeeded'])
+    await nextTick()
+
+    expect(await activeThreadRuns(host())).toEqual([])
+  })
+
+  it('lists nothing when the user is not signed in', async () => {
+    const { host, restart, runs, betty } = await start()
+    runs.set(RUN, ['running'])
+    await link(host())
+    betty.behavior.token = 'reject-refresh'
+    await vi.advanceTimersByTimeAsync(3600_000)
+    await restart()
+
+    expect(await activeThreadRuns(host())).toEqual([])
+  })
+
+  it('asks the app to read again only when a run changes status', async () => {
+    const { host, runs } = await start()
+    runs.set(RUN, ['running'])
+    await link(host())
+    await watch(host())
+    const before = invalidations(host())
+
+    await nextTick()
+    expect(invalidations(host())).toBe(before)
+
+    runs.set(RUN, ['suspended'])
+    await nextTick()
+    expect(invalidations(host())).toBe(before + 1)
+  })
+})

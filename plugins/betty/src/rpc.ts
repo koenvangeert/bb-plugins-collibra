@@ -13,6 +13,7 @@ import {
 } from './pesto/types'
 import type { StepEvidence } from './runs/evidence'
 import type { MyRuns } from './runs/myRuns'
+import type { WatchedRun } from './runWatcher'
 
 const pullRequest = z.object({
   number: z.number(),
@@ -60,6 +61,10 @@ const threadRunSchema = z.discriminatedUnion('kind', [
     error: z.string().nullable(),
   }),
 ]) satisfies z.ZodType<ThreadRun>
+
+const activeThreadRuns = z.array(
+  z.object({ threadId: z.string(), runId: z.string(), status: z.enum(RUN_STATUSES) }),
+) satisfies z.ZodType<WatchedRun[]>
 
 const runDetail = z.object({
   runId: z.string(),
@@ -123,6 +128,7 @@ export const rpcContract = defineRpcContract({
   startSignIn: { input: z.null(), output: z.object({ url: z.url({ protocol: /^https$/ }) }) },
   myRuns: { input: z.null(), output: myRuns },
   threadRun: { input: threadInput, output: threadRunSchema },
+  activeThreadRuns: { input: z.null(), output: activeThreadRuns },
   startRun: { input: threadInput, output: z.null() },
   runDetail: { input: z.object({ runId: z.string().min(1) }), output: runDetail },
   approveStep: {
