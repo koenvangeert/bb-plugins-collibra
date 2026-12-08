@@ -16,6 +16,9 @@ export interface CostBreakdown {
 /** Anthropic list prices in USD per million tokens. */
 interface ModelPrice extends TokenTotals {}
 
+const FABLE_5_2: ModelPrice = { input: 8, output: 40, cacheWrite5m: 10, cacheWrite1h: 16, cacheRead: 0.2 }
+const FABLE_5_1: ModelPrice = { input: 10, output: 50, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 0.25 }
+const FABLE_5: ModelPrice = { input: 10, output: 50, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 1 }
 const OPUS_5_5: ModelPrice = { input: 4, output: 20, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2 }
 const OPUS: ModelPrice = { input: 5, output: 25, cacheWrite5m: 6.25, cacheWrite1h: 10, cacheRead: 0.5 }
 const SONNET: ModelPrice = { input: 2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2 }
@@ -35,6 +38,9 @@ const LONG_PROMPT_TIERS: Readonly<Record<string, { overPromptTokens: number; pri
 }
 
 export const PRICE_TABLE: Readonly<Record<string, ModelPrice>> = {
+  'claude-fable-5-2': FABLE_5_2,
+  'claude-fable-5-1': FABLE_5_1,
+  'claude-fable-5': FABLE_5,
   'claude-opus-5-5': OPUS_5_5,
   'claude-opus-5': OPUS,
   'claude-opus-4-8': OPUS,

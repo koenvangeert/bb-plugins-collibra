@@ -59,6 +59,49 @@ function Totals({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
+function ProxyBudgetPanel({ budget }: { budget: NonNullable<Dashboard["proxyBudget"]> }) {
+  const resets = budget.resetsAt ? `Resets ${formatDayLabel(budget.resetsAt.slice(0, 10))}` : null;
+  if (budget.maxBudget === null || budget.maxBudget <= 0) {
+    return (
+      <Panel title="LLM proxy budget" aside={resets}>
+        <div className="text-2xl font-semibold tabular-nums">{formatMoney(budget.spend)} spent</div>
+        <p className="m-0 mt-1 text-xs text-muted-foreground">The proxy reports no budget for this key.</p>
+      </Panel>
+    );
+  }
+  const usedShare = budget.spend / budget.maxBudget;
+  return (
+    <Panel title="LLM proxy budget" aside={resets}>
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="text-2xl font-semibold tabular-nums">
+          {formatMoney(budget.spend)}{" "}
+          <span className="text-base font-normal text-muted-foreground">of {formatMoney(budget.maxBudget)}</span>
+        </div>
+        <div className="text-sm tabular-nums text-muted-foreground">
+          {formatMoney(Math.max(0, budget.maxBudget - budget.spend))} left
+        </div>
+      </div>
+      <div
+        role="meter"
+        aria-label="LLM proxy budget used"
+        aria-valuemin={0}
+        aria-valuemax={budget.maxBudget}
+        aria-valuenow={budget.spend}
+        className="mt-2 h-2 rounded-full bg-muted"
+      >
+        <div
+          className={`h-full rounded-full ${usedShare >= 0.9 ? "bg-destructive" : "bg-primary"}`}
+          style={{ width: `${Math.min(1, usedShare) * 100}%` }}
+        />
+      </div>
+      <p className="m-0 mt-2 text-xs text-muted-foreground">
+        {formatShare(budget.spend, budget.maxBudget)} used. The proxy enforces this budget, so it can differ from the
+        transcript figures.
+      </p>
+    </Panel>
+  );
+}
+
 function DailyPanel({ dashboard }: { dashboard: Dashboard }) {
   const [requestedWindowsBack, setRequestedWindowsBack] = useState(0);
   const shown = dailyWindow(dashboard.dailySeries, requestedWindowsBack);
@@ -209,13 +252,14 @@ function ModelsPanel({ dashboard }: { dashboard: Dashboard }) {
 function UnpricedBanner({ models }: { models: Dashboard["unpricedModels"] }) {
   return (
     <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
-      Excluded from every figure below, because the price table has no rate for{" "}
+      No price is known for{" "}
       {models.map((unpriced, position) => (
         <span key={unpriced.model}>
           <strong>{unpriced.model}</strong> ({formatTokens(unpriced.tokens)} tokens)
-          {position < models.length - 1 ? ", " : "."}
+          {position < models.length - 1 ? ", " : ". "}
         </span>
       ))}
+      The figures below do not include these tokens.
     </div>
   );
 }
@@ -233,6 +277,7 @@ function DashboardBody({ dashboard }: { dashboard: Dashboard }) {
     <>
       {dashboard.unpricedModels.length > 0 ? <UnpricedBanner models={dashboard.unpricedModels} /> : null}
       <Totals dashboard={dashboard} />
+      {dashboard.proxyBudget ? <ProxyBudgetPanel budget={dashboard.proxyBudget} /> : null}
       <DailyPanel dashboard={dashboard} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ProjectsPanel dashboard={dashboard} />

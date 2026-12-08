@@ -2,6 +2,7 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { loadAttributionSource } from "./src/bbAttribution";
 import { MIGRATIONS } from "./src/database";
 import { createGhOpenedPullRequestLoader } from "./src/openedPullRequests";
+import { createProxyBudgetLoader } from "./src/proxyBudget";
 import { withRememberedEnvironments } from "./src/environmentStore";
 import { nodeTranscriptFileSystem } from "./src/nodeFileSystem";
 import { runRescanLoop } from "./src/rescanLoop";
@@ -27,6 +28,7 @@ export default async function plugin(bb: BbPluginApi) {
     loadAttributionSource: async () =>
       withRememberedEnvironments(db, await loadAttributionSource(bb.sdk)),
     loadOpenedPullRequests: createGhOpenedPullRequestLoader(),
+    loadProxyBudget: createProxyBudgetLoader(),
     now: () => Date.now(),
     onError,
   });

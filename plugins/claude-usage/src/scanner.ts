@@ -43,9 +43,13 @@ export interface ScanResult {
 const MAX_DEPTH = 4
 const CHUNK_SIZE_BYTES = 256 * 1024
 
-export function resolveTranscriptRoot(env: Record<string, string | undefined> = process.env): string {
+export function resolveClaudeConfigDir(env: Record<string, string | undefined> = process.env): string {
   const configDir = env.CLAUDE_CONFIG_DIR?.trim()
-  return join(configDir && configDir.length > 0 ? configDir : join(homedir(), '.claude'), 'projects')
+  return configDir && configDir.length > 0 ? configDir : join(homedir(), '.claude')
+}
+
+export function resolveTranscriptRoot(env: Record<string, string | undefined> = process.env): string {
+  return join(resolveClaudeConfigDir(env), 'projects')
 }
 
 /**

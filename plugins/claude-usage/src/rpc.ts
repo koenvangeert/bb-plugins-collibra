@@ -40,6 +40,9 @@ const dashboard = z.object({
     z.object({ day: z.string(), total: z.number(), breakdown: costBreakdown, openedPullRequests: z.number() }),
   ),
   openedPullRequestsKnown: z.boolean(),
+  proxyBudget: z
+    .object({ spend: z.number(), maxBudget: z.number().nullable(), resetsAt: z.string().nullable() })
+    .nullable(),
   byProject: z.array(scopeSpend),
   byThread: z.array(scopeSpend),
   byModel: z.array(z.object({ model: z.string(), total: z.number(), tokens: z.number() })),

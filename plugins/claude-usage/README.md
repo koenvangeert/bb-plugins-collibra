@@ -6,6 +6,7 @@ Prices the Claude Code transcripts on the BB server host and shows what they cos
 
 - A `Claude usage` page in the sidebar. It shows spend today, over 7 days, over 30 days, and over all indexed history. It also has a 30-day daily chart split by cost component, spend per project, the top 15 threads, and spend per model.
 - A line on the daily chart with the pull requests you opened each day, on its own axis. The server runs `gh search prs --author=@me --created` every 10 minutes. Without a signed-in `gh`, the line is not shown.
+- An `LLM proxy budget` card when Claude Code talks to a LiteLLM proxy. It shows the key's spend, its budget, and the reset day. The server reads `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` from its own environment, then from the `env` block of `settings.json`. It calls `GET /key/info` at most once a minute. A key in a LiteLLM team gets its member cap from `GET /team/info`. If that call fails, the card shows spend without a budget. A dashboard read never waits for the proxy.
 - Today's spend on that sidebar row.
 - The spend of the open thread in the thread header.
 - A banner that names any model the price table has no rate for.

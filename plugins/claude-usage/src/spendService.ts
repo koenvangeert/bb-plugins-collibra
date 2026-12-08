@@ -3,6 +3,7 @@ import { buildDashboard, buildThreadSpend, type SpendDashboardData, type ThreadS
 import type { SqlDatabase } from './database'
 import { createOpenedPullRequestCache, withOpenedPullRequests } from './openedPullRequests'
 import { loadSpendIndex, saveTranscripts } from './indexStore'
+import { createProxyBudgetCache, type ProxyBudget } from './proxyBudget'
 import { scanTranscripts, type ScanResult, type TranscriptFileSystem } from './scanner'
 import type { SpendIndex } from './spendIndex'
 
@@ -15,6 +16,7 @@ export interface SpendServiceDependencies {
   root: string
   loadAttributionSource(): Promise<AttributionSource>
   loadOpenedPullRequests(sinceDay: string): Promise<number[]>
+  loadProxyBudget(): Promise<ProxyBudget | null>
   now(): number
   onError?(message: string, error: unknown): void
 }
@@ -22,6 +24,7 @@ export interface SpendServiceDependencies {
 export interface DashboardResult extends SpendDashboardData {
   indexing: boolean
   openedPullRequestsKnown: boolean
+  proxyBudget: ProxyBudget | null
 }
 
 export interface SpendService {
@@ -38,6 +41,11 @@ export function createSpendService(dependencies: SpendServiceDependencies): Spen
   let attributionLoadedAt = 0
   const openedPullRequests = createOpenedPullRequestCache({
     load: dependencies.loadOpenedPullRequests,
+    now: dependencies.now,
+    onError: dependencies.onError,
+  })
+  const proxyBudget = createProxyBudgetCache({
+    load: dependencies.loadProxyBudget,
     now: dependencies.now,
     onError: dependencies.onError,
   })
@@ -79,6 +87,7 @@ export function createSpendService(dependencies: SpendServiceDependencies): Spen
       const run = queue.then(() => scanOnce(signal))
       queue = run.catch(() => undefined)
       void run.then(warmOpenedPullRequests, () => undefined)
+      proxyBudget.current()
       return run
     },
     async getDashboard() {
@@ -89,6 +98,7 @@ export function createSpendService(dependencies: SpendServiceDependencies): Spen
         dailySeries: withOpenedPullRequests(dashboard.dailySeries, openedAt),
         indexing: !scannedOnce && index.transcripts.size === 0,
         openedPullRequestsKnown: openedAt !== null,
+        proxyBudget: proxyBudget.current(),
       }
     },
     async getThreadSpend(threadId) {
