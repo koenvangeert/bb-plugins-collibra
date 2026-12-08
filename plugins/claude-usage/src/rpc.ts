@@ -41,7 +41,12 @@ const dashboard = z.object({
   ),
   openedPullRequestsKnown: z.boolean(),
   proxyBudget: z
-    .object({ spend: z.number(), maxBudget: z.number().nullable(), resetsAt: z.string().nullable() })
+    .object({
+      spend: z.number(),
+      maxBudget: z.number().nullable(),
+      resetsAt: z.string().nullable(),
+      budgetDuration: z.string().nullable(),
+    })
     .nullable(),
   byProject: z.array(scopeSpend),
   byThread: z.array(scopeSpend),

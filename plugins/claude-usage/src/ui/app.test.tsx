@@ -131,7 +131,7 @@ describe("Claude usage page", () => {
   it("shows the LLM proxy spend against its budget and the reset day", async () => {
     const dashboard = {
       ...dashboardOf([response()]),
-      proxyBudget: { spend: 329.4, maxBudget: 10_000, resetsAt: "2027-01-01T00:00:00+00:00" },
+      proxyBudget: { spend: 329.4, maxBudget: 10_000, resetsAt: "2027-01-01T00:00:00+00:00", budgetDuration: "30d" },
     };
     const slot = renderDashboard(() => dashboard);
 
@@ -142,11 +142,26 @@ describe("Claude usage page", () => {
   });
 
   it("shows LLM proxy spend alone when the key has no budget", async () => {
-    const dashboard = { ...dashboardOf([response()]), proxyBudget: { spend: 12, maxBudget: null, resetsAt: null } };
+    const dashboard = { ...dashboardOf([response()]), proxyBudget: { spend: 12, maxBudget: null, resetsAt: null, budgetDuration: null },
+    };
     const slot = renderDashboard(() => dashboard);
 
     expect(await slot.findByText("$12.00 spent")).toBeTruthy();
     expect(slot.queryByRole("meter")).toBeNull();
+  });
+
+  it("says on which day the budget runs out at the current rate", async () => {
+    const dashboard = {
+      ...dashboardOf([response()]),
+      proxyBudget: { spend: 400, maxBudget: 1_000, resetsAt: "2026-09-06T12:00:00Z", budgetDuration: "14d" },
+    };
+    const slot = renderDashboard(() => dashboard);
+
+    expect(
+      await slot.findByText(
+        "At $100.00/day since this budget started, you reach about $1,400 by Sep 6. The budget runs out on Sep 2.",
+      ),
+    ).toBeTruthy();
   });
 
   it("leaves the LLM proxy budget out without a proxy", async () => {

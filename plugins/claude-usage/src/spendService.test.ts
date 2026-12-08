@@ -80,7 +80,7 @@ describe('createSpendService', () => {
   })
 
   it('shows the LLM proxy budget once it is read, without waiting for it', async () => {
-    const budget = { spend: 329.4, maxBudget: 10_000, resetsAt: '2027-01-01T00:00:00+00:00' }
+    const budget = { spend: 329.4, maxBudget: 10_000, resetsAt: '2027-01-01T00:00:00+00:00', budgetDuration: '30d' }
     const loadProxyBudget = vi.fn(async () => budget)
     const service = createSpendService(dependencies({ loadProxyBudget }))
 

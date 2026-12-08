@@ -10,6 +10,7 @@ export interface ProxyBudget {
   spend: number
   maxBudget: number | null
   resetsAt: string | null
+  budgetDuration: string | null
 }
 
 export interface ProxyCredentials {
@@ -47,6 +48,7 @@ const keyInfo = z.object({
     spend: z.number().nullish(),
     max_budget: z.number().nullish(),
     budget_reset_at: z.string().nullish(),
+    budget_duration: z.string().nullish(),
     team_id: z.string().nullish(),
     metadata: z.object({ email: z.string().nullish() }).nullish(),
   }),
@@ -55,6 +57,7 @@ const keyInfo = z.object({
 const teamInfo = z.object({
   team_info: z.object({
     budget_reset_at: z.string().nullish(),
+    budget_duration: z.string().nullish(),
     members_with_roles: z.array(z.object({ user_id: z.string().nullish(), user_email: z.string().nullish() })).nullish(),
   }),
   team_memberships: z
@@ -89,7 +92,7 @@ async function teamMemberCap(
   teamId: string,
   email: string | null | undefined,
   get: FetchJson,
-): Promise<{ maxBudget: number; resetsAt: string | null } | null> {
+): Promise<Omit<ProxyBudget, 'spend'> | null> {
   if (!email) return null
   const team = teamInfo.parse(
     await get(`${credentials.baseUrl}/team/info?team_id=${encodeURIComponent(teamId)}`, credentials.token),
@@ -98,18 +101,24 @@ async function teamMemberCap(
   if (!userId) return null
   const maxBudget = team.team_memberships?.find((entry) => entry.user_id === userId)?.litellm_budget_table?.max_budget
   if (maxBudget == null) return null
-  return { maxBudget, resetsAt: team.team_info.budget_reset_at ?? null }
+  return {
+    maxBudget,
+    resetsAt: team.team_info.budget_reset_at ?? null,
+    budgetDuration: team.team_info.budget_duration ?? null,
+  }
 }
 
 export async function readProxyBudget(credentials: ProxyCredentials, get: FetchJson = fetchJson): Promise<ProxyBudget> {
   const { info } = keyInfo.parse(await get(`${credentials.baseUrl}/key/info`, credentials.token))
-  const spend = info.spend ?? 0
-  if (!info.team_id) {
-    return { spend, maxBudget: info.max_budget ?? null, resetsAt: info.budget_reset_at ?? null }
+  const ownBudget: ProxyBudget = {
+    spend: info.spend ?? 0,
+    maxBudget: info.max_budget ?? null,
+    resetsAt: info.budget_reset_at ?? null,
+    budgetDuration: info.budget_duration ?? null,
   }
+  if (!info.team_id) return ownBudget
   const cap = await teamMemberCap(credentials, info.team_id, info.metadata?.email, get).catch(() => null)
-  if (!cap) return { spend, maxBudget: null, resetsAt: info.budget_reset_at ?? null }
-  return { spend, maxBudget: cap.maxBudget, resetsAt: cap.resetsAt }
+  return cap ? { spend: ownBudget.spend, ...cap } : { ...ownBudget, maxBudget: null }
 }
 
 export function createProxyBudgetLoader(env: Env = process.env, get: FetchJson = fetchJson) {

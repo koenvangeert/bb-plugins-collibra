@@ -21,7 +21,9 @@ const FABLE_5_1: ModelPrice = { input: 10, output: 50, cacheWrite5m: 12.5, cache
 const FABLE_5: ModelPrice = { input: 10, output: 50, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 1 }
 const OPUS_5_5: ModelPrice = { input: 4, output: 20, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2 }
 const OPUS: ModelPrice = { input: 5, output: 25, cacheWrite5m: 6.25, cacheWrite1h: 10, cacheRead: 0.5 }
-const SONNET: ModelPrice = { input: 2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2 }
+const SONNET_5_5: ModelPrice = { input: 2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.1 }
+const SONNET_5: ModelPrice = { input: 2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2 }
+const SONNET_4: ModelPrice = { input: 3, output: 15, cacheWrite5m: 3.75, cacheWrite1h: 6, cacheRead: 0.3 }
 const HAIKU: ModelPrice = { input: 1, output: 5, cacheWrite5m: 1.25, cacheWrite1h: 2, cacheRead: 0.1 }
 const HAIKU_5_5: ModelPrice = { input: 0.1, output: 0.5, cacheWrite5m: 0.125, cacheWrite1h: 0.2, cacheRead: 0.01 }
 
@@ -46,10 +48,10 @@ export const PRICE_TABLE: Readonly<Record<string, ModelPrice>> = {
   'claude-opus-4-8': OPUS,
   'claude-opus-4-7': OPUS,
   'claude-opus-4-6': OPUS,
-  'claude-sonnet-5-5': SONNET,
-  'claude-sonnet-5': SONNET,
-  'claude-sonnet-4-6': SONNET,
-  'claude-sonnet-4-5': SONNET,
+  'claude-sonnet-5-5': SONNET_5_5,
+  'claude-sonnet-5': SONNET_5,
+  'claude-sonnet-4-6': SONNET_4,
+  'claude-sonnet-4-5': SONNET_4,
   'claude-haiku-5-5': HAIKU_5_5,
   'claude-haiku-4-5': HAIKU,
   ...Object.fromEntries(Object.values(LONG_PROMPT_TIERS).map((tier) => [tier.priceKey, tier.price])),

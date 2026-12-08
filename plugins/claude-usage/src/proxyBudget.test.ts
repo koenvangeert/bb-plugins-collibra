@@ -24,6 +24,7 @@ const TEAM_KEY = {
 const TEAM_INFO = {
   team_info: {
     budget_reset_at: '2026-12-31T00:00:00+00:00',
+    budget_duration: '1mo',
     members_with_roles: [
       { user_id: 'user-0', user_email: 'other@example.com', role: 'user' },
       { user_id: 'user-1', user_email: 'dev@example.com', role: 'user' },
@@ -75,6 +76,7 @@ describe('readProxyBudget', () => {
       spend: 329.40021555,
       maxBudget: 10000,
       resetsAt: '2027-01-01T00:00:00+00:00',
+      budgetDuration: '30d',
     })
     expect(get).toHaveBeenCalledWith('https://llm-proxy.example.dev/key/info', 'sk-virtual')
   })
@@ -86,20 +88,26 @@ describe('readProxyBudget', () => {
       spend: 329.40021555,
       maxBudget: 500,
       resetsAt: '2026-12-31T00:00:00+00:00',
+      budgetDuration: '1mo',
     })
   })
 
   it('shows a team key without a budget when its member cap cannot be read', async () => {
     const get = proxy({ '/key/info': TEAM_KEY, '/team/info': new Error('503') })
 
-    expect(await readProxyBudget(CREDENTIALS, get)).toEqual({ spend: 329.40021555, maxBudget: null, resetsAt: null })
+    expect(await readProxyBudget(CREDENTIALS, get)).toEqual({
+      spend: 329.40021555,
+      maxBudget: null,
+      resetsAt: null,
+      budgetDuration: '30d',
+    })
   })
 })
 
 describe('createProxyBudgetCache', () => {
   it('reloads only after the cache is stale, and keeps the last budget when a reload fails', async () => {
     let now = 0
-    const budget = { spend: 1, maxBudget: 10, resetsAt: null }
+    const budget = { spend: 1, maxBudget: 10, resetsAt: null, budgetDuration: null }
     const load = vi.fn().mockResolvedValueOnce(budget).mockRejectedValueOnce(new Error('proxy down'))
     const onError = vi.fn()
     const cache = createProxyBudgetCache({ load, now: () => now, onError })

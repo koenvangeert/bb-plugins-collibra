@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { projectBudget } from "../budgetProjection";
+import { localDayOf } from "../dashboard";
 import { CHART_SERIES, dailyWindow, OPENED_PULL_REQUESTS_LABEL } from "../dailyChartConfig";
 import { formatDayLabel, formatMoney, formatShare, formatTokens } from "../format";
 import type { Dashboard, rpcContract } from "../rpc";
@@ -59,13 +61,23 @@ function Totals({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-function ProxyBudgetPanel({ budget }: { budget: NonNullable<Dashboard["proxyBudget"]> }) {
+function projectionText(budget: NonNullable<Dashboard["proxyBudget"]>, now: number): string | null {
+  const projection = projectBudget(budget, now);
+  if (!projection || !budget.resetsAt) return null;
+  const rate = `At ${formatMoney(projection.dailyRate)}/day since this budget started, you reach about ${formatMoney(projection.projectedSpend)} by ${formatDayLabel(budget.resetsAt.slice(0, 10))}.`;
+  if (projection.exhaustsAt === null) return rate;
+  return `${rate} The budget runs out on ${formatDayLabel(localDayOf(projection.exhaustsAt))}.`;
+}
+
+function ProxyBudgetPanel({ budget, now }: { budget: NonNullable<Dashboard["proxyBudget"]>; now: number }) {
   const resets = budget.resetsAt ? `Resets ${formatDayLabel(budget.resetsAt.slice(0, 10))}` : null;
+  const projection = projectionText(budget, now);
   if (budget.maxBudget === null || budget.maxBudget <= 0) {
     return (
       <Panel title="LLM proxy budget" aside={resets}>
         <div className="text-2xl font-semibold tabular-nums">{formatMoney(budget.spend)} spent</div>
         <p className="m-0 mt-1 text-xs text-muted-foreground">The proxy reports no budget for this key.</p>
+        {projection ? <p className="m-0 mt-1 text-sm">{projection}</p> : null}
       </Panel>
     );
   }
@@ -94,7 +106,8 @@ function ProxyBudgetPanel({ budget }: { budget: NonNullable<Dashboard["proxyBudg
           style={{ width: `${Math.min(1, usedShare) * 100}%` }}
         />
       </div>
-      <p className="m-0 mt-2 text-xs text-muted-foreground">
+      {projection ? <p className="m-0 mt-2 text-sm">{projection}</p> : null}
+      <p className="m-0 mt-1 text-xs text-muted-foreground">
         {formatShare(budget.spend, budget.maxBudget)} used. The proxy enforces this budget, so it can differ from the
         transcript figures.
       </p>
@@ -277,7 +290,7 @@ function DashboardBody({ dashboard }: { dashboard: Dashboard }) {
     <>
       {dashboard.unpricedModels.length > 0 ? <UnpricedBanner models={dashboard.unpricedModels} /> : null}
       <Totals dashboard={dashboard} />
-      {dashboard.proxyBudget ? <ProxyBudgetPanel budget={dashboard.proxyBudget} /> : null}
+      {dashboard.proxyBudget ? <ProxyBudgetPanel budget={dashboard.proxyBudget} now={dashboard.generatedAt} /> : null}
       <DailyPanel dashboard={dashboard} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ProjectsPanel dashboard={dashboard} />
