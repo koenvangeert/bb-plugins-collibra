@@ -4,6 +4,7 @@ See what Claude Code has cost over the API, per project and per thread.
 
 - A **Claude usage** page in the sidebar with spend today, over 7 days, over 30 days, and all time. It has a daily chart and breakdowns by project, thread, and model. The chart also shows how many pull requests you opened each day.
 - Your LLM proxy spend against its budget, when Claude Code uses a LiteLLM proxy.
+- What your BETTY runs cost each day, on the daily chart.
 - Today's total on the sidebar row.
 - Each thread's spend in its header.
 

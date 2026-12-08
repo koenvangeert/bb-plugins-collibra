@@ -1,4 +1,5 @@
 import { buildAttributionMap, type AttributionMap, type AttributionSource } from './attribution'
+import { createBettySpendStore, withBettySpend, type BettyRunSpend } from './bettySpend'
 import { buildDashboard, buildThreadSpend, type SpendDashboardData, type ThreadSpendData } from './dashboard'
 import type { SqlDatabase } from './database'
 import { createOpenedPullRequestCache, withOpenedPullRequests } from './openedPullRequests'
@@ -17,6 +18,7 @@ export interface SpendServiceDependencies {
   loadAttributionSource(): Promise<AttributionSource>
   loadOpenedPullRequests(sinceDay: string): Promise<number[]>
   loadProxyBudget(): Promise<ProxyBudget | null>
+  loadBettyRuns(): Promise<BettyRunSpend[]>
   now(): number
   onError?(message: string, error: unknown): void
 }
@@ -24,6 +26,7 @@ export interface SpendServiceDependencies {
 export interface DashboardResult extends SpendDashboardData {
   indexing: boolean
   openedPullRequestsKnown: boolean
+  bettySpendKnown: boolean
   proxyBudget: ProxyBudget | null
 }
 
@@ -41,6 +44,12 @@ export function createSpendService(dependencies: SpendServiceDependencies): Spen
   let attributionLoadedAt = 0
   const openedPullRequests = createOpenedPullRequestCache({
     load: dependencies.loadOpenedPullRequests,
+    now: dependencies.now,
+    onError: dependencies.onError,
+  })
+  const bettySpend = createBettySpendStore({
+    db: dependencies.db,
+    load: dependencies.loadBettyRuns,
     now: dependencies.now,
     onError: dependencies.onError,
   })
@@ -88,14 +97,17 @@ export function createSpendService(dependencies: SpendServiceDependencies): Spen
       queue = run.catch(() => undefined)
       void run.then(warmOpenedPullRequests, () => undefined)
       proxyBudget.current()
+      bettySpend.current()
       return run
     },
     async getDashboard() {
       const dashboard = buildDashboard(index, await currentAttributionMap(), dependencies.now())
       const openedAt = openedPullRequests.openedSince(dashboard.dailySeries[0]!.day)
+      const betty = bettySpend.current()
       return {
         ...dashboard,
-        dailySeries: withOpenedPullRequests(dashboard.dailySeries, openedAt),
+        dailySeries: withBettySpend(withOpenedPullRequests(dashboard.dailySeries, openedAt), betty.perDay),
+        bettySpendKnown: betty.known,
         indexing: !scannedOnce && index.transcripts.size === 0,
         openedPullRequestsKnown: openedAt !== null,
         proxyBudget: proxyBudget.current(),

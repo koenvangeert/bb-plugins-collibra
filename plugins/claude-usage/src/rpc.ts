@@ -37,9 +37,10 @@ const dashboard = z.object({
   }),
   runRatePerDay: z.number(),
   dailySeries: z.array(
-    z.object({ day: z.string(), total: z.number(), breakdown: costBreakdown, openedPullRequests: z.number() }),
+    z.object({ day: z.string(), total: z.number(), breakdown: costBreakdown, openedPullRequests: z.number(), bettyUsd: z.number() }),
   ),
   openedPullRequestsKnown: z.boolean(),
+  bettySpendKnown: z.boolean(),
   proxyBudget: z
     .object({
       spend: z.number(),

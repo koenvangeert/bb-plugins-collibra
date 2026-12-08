@@ -25,6 +25,7 @@ function day(overrides: Partial<DailySpend> = {}): DailySpend {
     total: 10,
     breakdown: { input: 1, output: 2, cacheWrite: 3, cacheRead: 4 },
     openedPullRequests: 0,
+    bettyUsd: 0,
     ...overrides,
   }
 }
@@ -44,6 +45,19 @@ describe('buildDailyChartData', () => {
 
     expect(data.datasets[0]).toMatchObject({ label: 'Cache read', data: [4], backgroundColor: 'cyan' })
     expect(data.datasets.at(-1)).toMatchObject({ label: 'Input', data: [1], backgroundColor: 'teal' })
+  })
+
+  it('stacks BETTY spend on top of the cost components, and counts it in the day total', () => {
+    const series = [day({ bettyUsd: 5 })]
+    const data = buildDailyChartData(series, { ...palette, series: { ...palette.series, betty: 'magenta' } }, false, true)
+
+    expect(data.datasets.at(-1)).toMatchObject({ label: 'BETTY', data: [5], backgroundColor: 'magenta', stack: 'spend' })
+    expect(dayTotal(series, 0)).toBe(15)
+    expect(tooltipTitle(series, 0)).toBe('Aug 27 · $15.00')
+  })
+
+  it('leaves BETTY out of the chart when its runs cannot be read', () => {
+    expect(buildDailyChartData([day()], palette, false, false).datasets.map((set) => set.label)).not.toContain('BETTY')
   })
 
   it('keeps a zero day in the series so the axis still spans 30 days', () => {

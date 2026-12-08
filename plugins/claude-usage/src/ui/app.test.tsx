@@ -33,7 +33,7 @@ function dashboardOf(responses: BilledResponse[], indexing = false, openedPullRe
   responses.forEach((entry, position) => {
     mergeTranscript(index, `${position}.jsonl`, indexTranscript([entry], { sizeBytes: 1, modifiedAt: 1 }));
   });
-  return { ...buildDashboard(index, map, NOW), indexing, openedPullRequestsKnown, proxyBudget: null };
+  return { ...buildDashboard(index, map, NOW), indexing, openedPullRequestsKnown, proxyBudget: null, bettySpendKnown: false };
 }
 
 let app: CapturedPluginApp;
@@ -92,6 +92,22 @@ describe("Claude usage page", () => {
     const legend = await slot.findByText("Opened PRs");
 
     expect(legend.textContent).toBe("Opened PRs3");
+  });
+
+  it("names BETTY spend in the legend with the window's total", async () => {
+    const dashboard = { ...dashboardOf([response()]), bettySpendKnown: true };
+    dashboard.dailySeries.at(-1)!.bettyUsd = 1.93;
+    dashboard.dailySeries.at(-3)!.bettyUsd = 2.22;
+    const slot = renderDashboard(() => dashboard);
+
+    expect((await slot.findByText("BETTY")).textContent).toBe("BETTY$4.15");
+  });
+
+  it("leaves BETTY out of the legend when its runs cannot be read", async () => {
+    const slot = renderDashboard(() => dashboardOf([response()]));
+    await slot.findByText("Last 30 days");
+
+    expect(slot.queryByText("BETTY")).toBeNull();
   });
 
   it("leaves opened pull requests out of the legend when GitHub cannot be read", async () => {

@@ -19,6 +19,8 @@ export const CHART_SERIES: readonly ChartSeries[] = [
   { key: 'input', label: 'Input', cssVariable: '--chart-4', fallback: '#a855f7' },
 ]
 
+export const BETTY_SERIES = { key: 'betty', label: 'BETTY', cssVariable: '--chart-5', fallback: '#ec4899' } as const
+
 export interface ChartPalette {
   series: Record<string, string>
   text: string
@@ -64,6 +66,7 @@ export function buildDailyChartData(
   series: DailySpend[],
   palette: ChartPalette,
   showPullRequests: boolean,
+  showBetty = false,
 ): DailyChartData {
   const spend: SpendDataset[] = CHART_SERIES.map((entry) => ({
     type: 'bar',
@@ -74,6 +77,17 @@ export function buildDailyChartData(
     borderRadius: 2,
     stack: 'spend',
   }))
+  if (showBetty) {
+    spend.push({
+      type: 'bar',
+      label: BETTY_SERIES.label,
+      data: series.map((day) => day.bettyUsd),
+      backgroundColor: palette.series[BETTY_SERIES.key] ?? palette.text,
+      borderWidth: 0,
+      borderRadius: 2,
+      stack: 'spend',
+    })
+  }
   const pullRequests: PullRequestDataset = {
     type: 'line',
     label: OPENED_PULL_REQUESTS_LABEL,
@@ -111,13 +125,14 @@ export function dailyWindow(series: DailySpend[], windowsBack: number): DailyWin
 }
 
 export function dayTotal(series: DailySpend[], index: number): number {
-  return series[index]?.total ?? 0
+  const day = series[index]
+  return day ? day.total + day.bettyUsd : 0
 }
 
 export function tooltipTitle(series: DailySpend[], index: number): string {
   const day = series[index]
   if (!day) return ''
-  return `${formatDayLabel(day.day)} · ${formatMoney(day.total)}`
+  return `${formatDayLabel(day.day)} · ${formatMoney(day.total + day.bettyUsd)}`
 }
 
 export function tooltipLine(label: string, value: number, total: number): string {

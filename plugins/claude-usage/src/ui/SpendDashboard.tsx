@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { projectBudget } from "../budgetProjection";
 import { localDayOf } from "../dashboard";
-import { CHART_SERIES, dailyWindow, OPENED_PULL_REQUESTS_LABEL } from "../dailyChartConfig";
+import { BETTY_SERIES, CHART_SERIES, dailyWindow, OPENED_PULL_REQUESTS_LABEL } from "../dailyChartConfig";
 import { formatDayLabel, formatMoney, formatShare, formatTokens } from "../format";
 import type { Dashboard, rpcContract } from "../rpc";
 import { DailySpendChart } from "./DailySpendChart";
@@ -124,6 +124,7 @@ function DailyPanel({ dashboard }: { dashboard: Dashboard }) {
     : "";
   const allTime = dashboard.totals.allTime;
   const openedInWindow = shown.days.reduce((sum, day) => sum + day.openedPullRequests, 0);
+  const bettyInWindow = shown.days.reduce((sum, day) => sum + day.bettyUsd, 0);
   return (
     <Panel
       title="Daily spend"
@@ -160,6 +161,7 @@ function DailyPanel({ dashboard }: { dashboard: Dashboard }) {
         series={shown.days}
         label={`Daily spend from ${range}`}
         showPullRequests={dashboard.openedPullRequestsKnown}
+        showBetty={dashboard.bettySpendKnown}
       />
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
         {CHART_SERIES.map((entry) => (
@@ -172,6 +174,16 @@ function DailyPanel({ dashboard }: { dashboard: Dashboard }) {
             <span className="tabular-nums">{formatShare(allTime.breakdown[entry.key], allTime.total)}</span>
           </span>
         ))}
+        {dashboard.bettySpendKnown ? (
+          <span className="flex items-center gap-1.5">
+            <span
+              className="size-2.5 rounded-sm"
+              style={{ background: `var(${BETTY_SERIES.cssVariable}, ${BETTY_SERIES.fallback})` }}
+            />
+            {BETTY_SERIES.label}
+            <span className="tabular-nums">{formatMoney(bettyInWindow)}</span>
+          </span>
+        ) : null}
         {dashboard.openedPullRequestsKnown ? (
           <span className="flex items-center gap-1.5">
             <span className="h-0.5 w-3 rounded-full bg-foreground" />

@@ -26,6 +26,7 @@ export interface DailySpend {
   total: number
   breakdown: CostBreakdown
   openedPullRequests: number
+  bettyUsd: number
 }
 
 export interface ScopeSpend {
@@ -111,6 +112,7 @@ function dailySeriesUpTo(
       total: bucket?.total ?? 0,
       breakdown: bucket?.breakdown ?? { ...EMPTY_COST },
       openedPullRequests: 0,
+      bettyUsd: 0,
     })
     cursor.setDate(cursor.getDate() - 1)
   }
