@@ -37,7 +37,7 @@ Sign in from a browser on the machine that runs the bb server. BETTY sends the b
 For Claude Code:
 
 ```bash
-claude mcp add --transport http --scope user pesto https://betty.collibra.dev/mcp
+claude mcp add --transport http --scope user pesto https://pesto.collibra.dev/mcp
 ```
 
 Then run `/mcp` in a Claude Code session and authenticate `pesto`. This is a second sign-in, for the agent. The plugin sign-in does not cover it.
@@ -122,7 +122,7 @@ While you are signed in, the plugin checks each linked run every 30 seconds. Whe
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `baseUrl` | `https://betty.collibra.dev` | The BETTY server. Must be `https`. The plugin calls `<baseUrl>/mcp`. |
+| `baseUrl` | `https://pesto.collibra.dev` | The BETTY server. Must be `https`. The plugin calls `<baseUrl>/mcp`. |
 
 Change it with `bb plugin config betty set baseUrl https://...`. A changed `baseUrl` needs a new sign-in.
 

@@ -5,7 +5,7 @@ export const SETTINGS = {
     type: 'string',
     label: 'BETTY address',
     description: 'The https address of the BETTY (PESTO) server.',
-    default: 'https://betty.collibra.dev',
+    default: 'https://pesto.collibra.dev',
     experimental_schema: z.url({ protocol: /^https$/ }),
   },
 } as const
