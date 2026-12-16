@@ -11,9 +11,10 @@ import { createTicketService, VIEW_CACHE_MS, type TicketSnapshot } from './ticke
 
 const NO_VALUES = { fieldValues: {}, valuesLimitReached: false }
 const SEARCH_OK = { stdout: JSON.stringify(searchFixture) }
+const VIEW_OK = (args: string[]) => ({ stdout: JSON.stringify({ ...viewFixture, key: args[3] }) })
 const LOGGED_OUT = { exitCode: 1, stderr: "✗ Error: unauthorized: use 'acli jira auth login' to authenticate" }
 
-function service(acli = fakeAcli({ search: SEARCH_OK }), onHealth = vi.fn(), now = () => 1_000, db = migratedDatabase()) {
+function service(acli = fakeAcli({ search: SEARCH_OK, view: VIEW_OK }), onHealth = vi.fn(), now = () => 1_000, db = migratedDatabase()) {
   const tabs = createTabStore(db)
   if (tabs.list().length === 0) tabs.insert('Mine', 'my jql')
   return { db, tabs, onHealth, acli, tickets: createTicketService({ db, tabs, acli: acli.runner, now, onHealth }) }
@@ -21,6 +22,17 @@ function service(acli = fakeAcli({ search: SEARCH_OK }), onHealth = vi.fn(), now
 
 const firstTab = (snapshot: TicketSnapshot) => snapshot.tabs[0]!
 const searches = (acli: ReturnType<typeof fakeAcli>) => acli.calls.filter((args) => args[2] === 'search')
+const views = (acli: ReturnType<typeof fakeAcli>) => acli.calls.filter((args) => args[2] === 'view')
+
+const issues = (count: number) =>
+  JSON.stringify(Array.from({ length: count }, (_, index) => ({ ...searchFixture[0], key: `ABC-${index + 1}` })))
+
+function viewWithFixVersions(key: string, names: string[]) {
+  const [release] = viewFixture.fields.fixVersions
+  return {
+    stdout: JSON.stringify({ ...viewFixture, key, fields: { ...viewFixture.fields, fixVersions: names.map((name) => ({ ...release, name })) } }),
+  }
+}
 
 describe('ticket service', () => {
   it('starts empty before the first refresh', () => {
@@ -148,9 +160,6 @@ describe('ticket service', () => {
     expect(onHealth).not.toHaveBeenCalled()
   })
 
-  const issues = (count: number) =>
-    JSON.stringify(Array.from({ length: count }, (_, index) => ({ ...searchFixture[0], key: `ABC-${index + 1}` })))
-
   it('asks for one ticket more than the limit, keeps the limit, and flags the cut', async () => {
     const acli = fakeAcli({ search: { stdout: issues(TICKET_LIMIT + 1) } })
     const { tickets } = service(acli)
@@ -190,6 +199,93 @@ describe('ticket service', () => {
     expect(firstTab(await tickets.refresh()).tickets[0]!.url).toBe('https://example.atlassian.net/browse/ABC-12')
     await tickets.refresh()
     expect(acli.calls.filter((args) => args[1] === 'auth')).toHaveLength(1)
+  })
+
+  describe('fix versions', () => {
+    const fixVersionsOf = (snapshot: TicketSnapshot) => firstTab(snapshot).tickets.map((ticket) => [ticket.key, ticket.fixVersions])
+
+    it('fills each ticket of a refresh with the fix versions from its view', async () => {
+      const byKey: Record<string, string[]> = { 'ABC-12': ['2027.01'], 'ABC-40': [], 'ABC-77': ['2027.01', '2027.02'] }
+      const { tickets } = service(fakeAcli({ search: SEARCH_OK, view: (args) => viewWithFixVersions(args[3]!, byKey[args[3]!]!) }))
+
+      expect(fixVersionsOf(await tickets.refresh())).toEqual([
+        ['ABC-12', ['2027.01']],
+        ['ABC-40', []],
+        ['ABC-77', ['2027.01', '2027.02']],
+      ])
+    })
+
+    it('fills the fix versions of a new tab', async () => {
+      const { tickets } = service()
+
+      const snapshot = await tickets.saveTab({ name: 'Release', jql: 'release jql' })
+
+      expect(snapshot.tabs[1]!.tickets.map((ticket) => ticket.fixVersions)).toEqual([['2027.01'], ['2027.01'], ['2027.01']])
+    })
+
+    it('keeps a ticket without fix versions when its view fails, without a tab error or a health change', async () => {
+      const acli = fakeAcli({ search: SEARCH_OK, view: (args) => (args[3] === 'ABC-40' ? LOGGED_OUT : VIEW_OK(args)) })
+      const { tickets, onHealth } = service(acli)
+
+      const snapshot = await tickets.refresh()
+
+      expect(fixVersionsOf(snapshot)).toEqual([
+        ['ABC-12', ['2027.01']],
+        ['ABC-40', []],
+        ['ABC-77', ['2027.01']],
+      ])
+      expect(firstTab(snapshot).error).toBeNull()
+      expect(snapshot.health).toBe('ok')
+      expect(onHealth).not.toHaveBeenCalled()
+    })
+
+    it('reads at most 4 views at a time', async () => {
+      let open = 0
+      let mostOpen = 0
+      const acli = fakeAcli({
+        search: { stdout: issues(10) },
+        view: async (args) => {
+          mostOpen = Math.max(mostOpen, ++open)
+          await new Promise((resolve) => setTimeout(resolve, 1))
+          open--
+          return VIEW_OK(args)
+        },
+      })
+      const { tickets } = service(acli)
+
+      const snapshot = await tickets.refresh()
+
+      expect(views(acli)).toHaveLength(10)
+      expect(mostOpen).toBe(4)
+      expect(firstTab(snapshot).tickets.every((ticket) => ticket.fixVersions[0] === '2027.01')).toBe(true)
+    })
+
+    it('reads a ticket once for tabs that share it', async () => {
+      const { tickets, tabs, acli } = service()
+      tabs.insert('Same query', 'my jql')
+
+      await tickets.refresh()
+
+      expect(views(acli)).toHaveLength(3)
+    })
+
+    it('starts no more views after the refresh is aborted', async () => {
+      const controller = new AbortController()
+      const acli = fakeAcli({
+        search: { stdout: issues(10) },
+        view: async (args) => {
+          controller.abort()
+          await new Promise((resolve) => setTimeout(resolve, 1))
+          return VIEW_OK(args)
+        },
+      })
+      const { tickets } = service(acli)
+
+      const snapshot = await tickets.refresh(controller.signal)
+
+      expect(views(acli)).toHaveLength(1)
+      expect(firstTab(snapshot).tickets).toEqual([])
+    })
   })
 
   describe('with more tabs', () => {

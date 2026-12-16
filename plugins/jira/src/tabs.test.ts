@@ -13,10 +13,12 @@ const ticket = (key: string): Ticket => ({
   statusCategory: 'new',
   issueType: 'Story',
   url: '',
+  fixVersions: [],
 })
 
 const OLD_SCHEMA_LENGTH = 4
 const TABS_SCHEMA_LENGTH = 9
+const PULL_REQUESTS_SCHEMA_LENGTH = 14
 
 const statusFilter: Filter = { field: 'status', label: 'Status', operator: 'in', values: [{ label: 'To Do', jql: '"To Do"' }] }
 
@@ -52,6 +54,17 @@ describe('migrations', () => {
     const tabs = createTabStore(db)
     expect(tabs.list()).toEqual([{ id: 1, name: 'Mine', jql: 'q', filters: [] }])
     expect(tabs.state(1)).toMatchObject({ fieldValues: {}, valuesLimitReached: false })
+  })
+
+  it('give stored tickets no fix versions', () => {
+    const db = new DatabaseSync(':memory:')
+    for (const statement of MIGRATIONS.slice(0, PULL_REQUESTS_SCHEMA_LENGTH)) db.exec(statement)
+    db.prepare("INSERT INTO tabs (name, jql) VALUES ('Mine', 'q')").run()
+    db.prepare("INSERT INTO tab_tickets VALUES (1, 'ABC-1', 's', 'st', 'new', 'Story', '', 0)").run()
+
+    for (const statement of MIGRATIONS.slice(PULL_REQUESTS_SCHEMA_LENGTH)) db.exec(statement)
+
+    expect(createTabStore(db).tickets(1)).toEqual([expect.objectContaining({ key: 'ABC-1', fixVersions: [] })])
   })
 })
 
@@ -208,6 +221,15 @@ describe('tab store', () => {
     tabs.delete(tab.id)
 
     expect(tabs.state(tab.id)).toMatchObject({ fieldValues: {}, valuesLimitReached: false })
+  })
+
+  it('keeps the fix versions of a ticket in order', () => {
+    const tabs = createTabStore(migratedDatabase())
+    const released = { ...ticket('ABC-1'), fixVersions: ['2027.01', '2027.02'] }
+    tabs.insert('Mine', 'a', { tickets: [released, ticket('ABC-2')], limitReached: false, refreshedAt: 1, values: NO_VALUES })
+
+    expect(tabs.tickets(1).map((entry) => entry.fixVersions)).toEqual([['2027.01', '2027.02'], []])
+    expect(tabs.allTickets()[0]!.fixVersions).toEqual(['2027.01', '2027.02'])
   })
 
   it('lists the tickets of all tabs once each, in tab order', () => {

@@ -11,6 +11,7 @@ export interface Ticket {
   statusCategory: string
   issueType: string
   url: string
+  fixVersions: string[]
 }
 
 export interface TicketDetail extends Ticket {
@@ -67,6 +68,7 @@ const issueSchema = z.object({
     reporter: user.nullish().catch(null),
     creator: user.nullish().catch(null),
     labels: z.array(z.string()).nullish().catch(null),
+    fixVersions: z.array(named).nullish().catch(null),
     description: z.unknown().optional(),
   }),
 })
@@ -122,6 +124,7 @@ function toTicket(issue: Issue, siteUrl?: string): Ticket {
     statusCategory: issue.fields.status.statusCategory?.key ?? '',
     issueType: issue.fields.issuetype?.name ?? '',
     url: siteUrl ? `${siteUrl}/browse/${issue.key}` : '',
+    fixVersions: (issue.fields.fixVersions ?? []).map((version) => version.name),
   }
 }
 

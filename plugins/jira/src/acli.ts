@@ -38,7 +38,7 @@ export function searchArgs(jql: string, limit: number): string[] {
 }
 
 export function viewArgs(key: string): string[] {
-  return ['jira', 'workitem', 'view', key, '--fields', 'key,summary,status,issuetype,description', '--json']
+  return ['jira', 'workitem', 'view', key, '--fields', 'key,summary,status,issuetype,description,fixVersions', '--json']
 }
 
 export function authStatusArgs(): string[] {

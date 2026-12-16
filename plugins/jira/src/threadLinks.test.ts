@@ -363,6 +363,7 @@ describe('buildPrompt', () => {
         statusCategory: 'indeterminate',
         issueType: 'Bug',
         url: 'https://example.atlassian.net/browse/ABC-12',
+        fixVersions: [],
         description: 'Login fails.',
       }),
     ).toBe('Work on Jira ticket ABC-12: Fix login\nhttps://example.atlassian.net/browse/ABC-12\n\nLogin fails.')
@@ -370,7 +371,7 @@ describe('buildPrompt', () => {
 
   it('leaves out an empty description', () => {
     expect(
-      buildPrompt({ key: 'A1-1', summary: 'S', status: '', statusCategory: '', issueType: '', url: '', description: '' }),
+      buildPrompt({ key: 'A1-1', summary: 'S', status: '', statusCategory: '', issueType: '', url: '', fixVersions: [], description: '' }),
     ).toBe('Work on Jira ticket A1-1: S')
   })
 })

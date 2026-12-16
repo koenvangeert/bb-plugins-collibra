@@ -73,6 +73,7 @@ export const MIGRATIONS = [
     url TEXT NOT NULL,
     state TEXT NOT NULL
   )`,
+  `ALTER TABLE tab_tickets ADD COLUMN fix_versions TEXT NOT NULL DEFAULT '[]'`,
 ]
 
 export function inTransaction<T>(db: SqlDatabase, work: () => T): T {

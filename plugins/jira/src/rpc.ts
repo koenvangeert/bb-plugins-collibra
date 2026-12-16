@@ -13,6 +13,7 @@ const ticket = z.object({
   statusCategory: z.string(),
   issueType: z.string(),
   url: z.string(),
+  fixVersions: z.array(z.string()),
 })
 
 const filterValue = z.object({
