@@ -29,14 +29,14 @@ describe('acli commands', () => {
     expect(args[args.indexOf('--fields') + 1]).toBe('key,summary,status,issuetype,priority,assignee,reporter,creator,labels')
   })
 
-  it('view one key with its description', () => {
+  it('view one key with its description and fix versions', () => {
     expect(viewArgs('ABC-12')).toEqual([
       'jira',
       'workitem',
       'view',
       'ABC-12',
       '--fields',
-      'key,summary,status,issuetype,description',
+      'key,summary,status,issuetype,description,fixVersions',
       '--json',
     ])
   })

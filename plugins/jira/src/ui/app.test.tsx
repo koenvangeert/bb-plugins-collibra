@@ -16,6 +16,7 @@ const ticket = (key: string, summary: string, status: string, threads: TicketTab
   statusCategory: "indeterminate",
   issueType: "Story",
   url: `https://example.atlassian.net/browse/${key}`,
+  fixVersions: [] as string[],
   threads,
 });
 
@@ -112,6 +113,15 @@ describe("Jira page", () => {
     expect(slot.getByText("Refreshed 2 min ago")).toBeTruthy();
     expect(slot.queryByLabelText("Threads for ABC-40")).toBeNull();
     expect(slot.getAllByRole("button", { name: "Start thread" })).toHaveLength(2);
+  });
+
+  it("shows a pill per fix version, and none for a ticket without one", async () => {
+    const released = { ...ticket("ABC-12", "Fix login", "In Progress"), fixVersions: ["2027.01", "2027.02"] };
+    const slot = renderPage({ tickets: () => list({ tickets: [released, ticket("ABC-40", "Add export", "To Do")] }) });
+
+    expect((await slot.findByLabelText("Fix version 2027.01")).textContent).toBe("2027.01");
+    expect(slot.getByLabelText("Fix version 2027.02").textContent).toBe("2027.02");
+    expect(slot.queryAllByLabelText(/^Fix version/)).toHaveLength(2);
   });
 
   it("opens a linked thread and the ticket in Jira", async () => {
@@ -591,7 +601,7 @@ describe("thread header", () => {
   const props = { threadId: "thr_1", projectId: "P-1", isCompactViewport: false };
   const linked: ThreadLinkResult = {
     issueKey: "ABC-12",
-    ticket: { key: "ABC-12", summary: "Fix login", status: "In Progress", statusCategory: "indeterminate", issueType: "Bug", url: "https://example.atlassian.net/browse/ABC-12" },
+    ticket: { key: "ABC-12", summary: "Fix login", status: "In Progress", statusCategory: "indeterminate", issueType: "Bug", url: "https://example.atlassian.net/browse/ABC-12", fixVersions: [] },
     error: null,
   };
   const unlinked: ThreadLinkResult = { issueKey: null, ticket: null, error: null };

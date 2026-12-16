@@ -16,6 +16,7 @@ describe('parseSearch', () => {
         statusCategory: 'indeterminate',
         issueType: 'User Story',
         url: 'https://example.atlassian.net/browse/ABC-12',
+        fixVersions: [],
       },
       {
         key: 'ABC-40',
@@ -24,6 +25,7 @@ describe('parseSearch', () => {
         statusCategory: 'indeterminate',
         issueType: 'User Story',
         url: 'https://example.atlassian.net/browse/ABC-40',
+        fixVersions: [],
       },
       {
         key: 'ABC-77',
@@ -32,6 +34,7 @@ describe('parseSearch', () => {
         statusCategory: 'indeterminate',
         issueType: 'Bug',
         url: 'https://example.atlassian.net/browse/ABC-77',
+        fixVersions: [],
       },
     ])
   })
@@ -96,6 +99,7 @@ describe('parseView', () => {
       statusCategory: 'indeterminate',
       issueType: 'User Story',
       url: 'https://example.atlassian.net/browse/ABC-12',
+      fixVersions: ['2027.01'],
       description: 'Login fails after a password reset:\nhttps://www.figma.com/design/EXAMPLE/Login\nReuse the existing login form.',
     })
   })
@@ -104,6 +108,23 @@ describe('parseView', () => {
     const noDescription = { ...viewFixture, fields: { ...viewFixture.fields, description: null } }
 
     expect(parseView(JSON.stringify(noDescription)).description).toBe('')
+  })
+
+  it('keeps the fix versions in Jira order', () => {
+    const [release] = viewFixture.fields.fixVersions
+    const twoVersions = { ...viewFixture, fields: { ...viewFixture.fields, fixVersions: [release, { ...release, id: '32502', name: '2027.02' }] } }
+
+    expect(parseView(JSON.stringify(twoVersions)).fixVersions).toEqual(['2027.01', '2027.02'])
+  })
+
+  it.each([
+    ['an empty list', []],
+    ['no field', undefined],
+    ['an unexpected shape', 'broken'],
+  ])('returns no fix versions for %s', (_, fixVersions) => {
+    const view = { ...viewFixture, fields: { ...viewFixture.fields, fixVersions } }
+
+    expect(parseView(JSON.stringify(view)).fixVersions).toEqual([])
   })
 })
 

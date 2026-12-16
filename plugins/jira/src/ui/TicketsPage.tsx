@@ -201,6 +201,15 @@ function TicketItem({ ticket, onStart }: { ticket: TicketRow; onStart(): void })
           >
             {ticket.status}
           </span>
+          {ticket.fixVersions.map((version) => (
+            <span
+              key={version}
+              className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+              aria-label={`Fix version ${version}`}
+            >
+              {version}
+            </span>
+          ))}
         </div>
         <span className="text-sm font-medium leading-snug text-foreground">{ticket.summary}</span>
         {ticket.threads.length > 0 ? (

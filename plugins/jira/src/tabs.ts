@@ -43,6 +43,7 @@ interface TicketRow {
   status_category: string
   issue_type: string
   url: string
+  fix_versions: string
 }
 
 interface TabRow {
@@ -60,7 +61,7 @@ interface TabStateRow {
   values_limit_reached: number
 }
 
-const TICKET_COLUMNS = 'key, summary, status, status_category, issue_type, url'
+const TICKET_COLUMNS = 'key, summary, status, status_category, issue_type, url, fix_versions'
 const TAB_COLUMNS = 'id, name, jql, filters'
 
 export function createTabStore(db: SqlDatabase) {
@@ -75,10 +76,20 @@ export function createTabStore(db: SqlDatabase) {
   const writeList = (tabId: number, list: TabList) => {
     db.prepare('DELETE FROM tab_tickets WHERE tab_id = ?').run(tabId)
     const insert = db.prepare(
-      `INSERT INTO tab_tickets (tab_id, ${TICKET_COLUMNS}, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO tab_tickets (tab_id, ${TICKET_COLUMNS}, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     list.tickets.forEach((ticket, position) =>
-      insert.run(tabId, ticket.key, ticket.summary, ticket.status, ticket.statusCategory, ticket.issueType, ticket.url, position),
+      insert.run(
+        tabId,
+        ticket.key,
+        ticket.summary,
+        ticket.status,
+        ticket.statusCategory,
+        ticket.issueType,
+        ticket.url,
+        JSON.stringify(ticket.fixVersions),
+        position,
+      ),
     )
     db.prepare(
       `INSERT INTO tab_state (tab_id, refreshed_at, error, limit_reached, field_values, values_limit_reached)
@@ -204,5 +215,6 @@ function toTicket(row: TicketRow): Ticket {
     statusCategory: row.status_category,
     issueType: row.issue_type,
     url: row.url,
+    fixVersions: JSON.parse(row.fix_versions),
   }
 }

@@ -19,6 +19,7 @@ import {
 import { TabNotFoundError, type Tab, type TabList, type TabStore, type TabValues } from './tabs'
 
 export const VIEW_CACHE_MS = 5 * 60_000
+const PARALLEL_VIEWS = 4
 
 export type Health = 'ok' | 'missing' | 'loggedOut'
 
@@ -138,9 +139,19 @@ export function createTicketService(options: {
 
   const valuesOf = (base: SearchResult): TabValues => ({ fieldValues: fieldValues(base.issues), valuesLimitReached: base.limitReached })
 
-  const readTab = async (
+  const withFixVersions = (found: Ticket[], signal?: AbortSignal): Promise<Ticket[]> =>
+    mapWithLimit(found, PARALLEL_VIEWS, async (entry) => {
+      if (signal?.aborted) return entry
+      try {
+        return { ...entry, fixVersions: (await ticket(entry.key)).fixVersions }
+      } catch {
+        return entry
+      }
+    })
+
+  const searchTab = async (
     { jql, filters }: Pick<Tab, 'jql' | 'filters'>,
-    { knownValues, signal }: { knownValues?: TabValues; signal?: AbortSignal } = {},
+    { knownValues, signal }: { knownValues?: TabValues; signal?: AbortSignal },
   ): Promise<TabList> => {
     if (filters.length === 0) {
       const base = await searchAndTrackHealth(jql, signal)
@@ -148,6 +159,14 @@ export function createTicketService(options: {
     }
     const values = knownValues ?? valuesOf(await searchAndTrackHealth(jql, signal))
     return listOf(await searchAndTrackHealth(effectiveJql(jql, filters), signal), values)
+  }
+
+  const readTab = async (
+    tab: Pick<Tab, 'jql' | 'filters'>,
+    options: { knownValues?: TabValues; signal?: AbortSignal } = {},
+  ): Promise<TabList> => {
+    const list = await searchTab(tab, options)
+    return { ...list, tickets: await withFixVersions(list.tickets, options.signal) }
   }
 
   const refreshNow = async (signal?: AbortSignal): Promise<TicketSnapshot> => {
@@ -170,6 +189,16 @@ export function createTicketService(options: {
     const failure = classifyFailure(result, 'view')
     if (failure) throw failure
     return parseView(result.stdout, await resolveSiteUrl())
+  }
+
+  const ticket = (key: string): Promise<TicketDetail> => {
+    if (!isTicketKey(key)) return Promise.reject(new InvalidKeyError(key))
+    const cached = viewCache.get(key)
+    if (cached && now() - cached.at < VIEW_CACHE_MS) return cached.result
+    const result = viewNow(key)
+    viewCache.set(key, { at: now(), result })
+    result.catch(() => viewCache.delete(key))
+    return result
   }
 
   return {
@@ -201,16 +230,21 @@ export function createTicketService(options: {
       return snapshot()
     },
     allTickets: () => tabs.allTickets(),
-    ticket(key) {
-      if (!isTicketKey(key)) return Promise.reject(new InvalidKeyError(key))
-      const cached = viewCache.get(key)
-      if (cached && now() - cached.at < VIEW_CACHE_MS) return cached.result
-      const result = viewNow(key)
-      viewCache.set(key, { at: now(), result })
-      result.catch(() => viewCache.delete(key))
-      return result
-    },
+    ticket,
   }
+}
+
+async function mapWithLimit<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = []
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await work(items[index]!)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
 }
 
 function healthOf(error: unknown): Health | null {
